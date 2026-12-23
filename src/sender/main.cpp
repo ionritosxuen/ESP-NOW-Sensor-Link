@@ -20,11 +20,15 @@
 DHT dht(DHTPIN, DHTTYPE);
 
 //ENTER THE RECEIVER MAC ADDRESS HERE
-uint8_t broadcastAddress[] = {0x00, 0x0, 0x00, 0x00, 0x00, 0x00};
+uint8_t broadcastAddress[] = {
+    0x30, 0x30, 0xF9, 0x1E, 0xFE, 0x04
+};
 
 //structure of the sent data
 typedef struct struct_message {
-  char message[128];
+  float temperature;
+  float humidity;
+  float heatIndexC;
 } struct_message;
 
 //create a struct_message called myData
@@ -86,23 +90,32 @@ void loop() {
     float h = dht.readHumidity();
     // Read temperature as Celsius (the default)
     float t = dht.readTemperature();
-    // Read temperature as Fahrenheit (isFahrenheit = true)
-    float f = dht.readTemperature(true);
+
+
     
     // Check if any reads failed and exit early (to try again).
-    if (isnan(h) || isnan(t) || isnan(f)) {
+    if (isnan(h) || isnan(t)) {
         Serial.println(F("Failed to read from DHT sensor!"));
         return;
     }
-    
-    // Compute heat index in Fahrenheit (the default)
-    float hif = dht.computeHeatIndex(f, h);
+
     // Compute heat index in Celsius (isFahreheit = false)
     float hic = dht.computeHeatIndex(t, h, false);
 
-    char message[128];
-    snprintf(message, sizeof(message), "Humidity: %.1f%%  Temperature: %.1f°C %.1f°F  Heat index: %.1f°C %.1f°F", h, t, f, hic, hif);
-    strcpy(myData.message, message);
+    Serial.print(F("Humidity: "));
+    Serial.print(h);
+    Serial.print(F("%  Temperature: "));
+    Serial.print(t);
+    Serial.print(F("°C "));
+    Serial.print(F("Heat index: "));
+    Serial.print(hic);
+    Serial.println(F("°C"));
+
+    //send the data
+    myData.temperature = t;
+    myData.humidity = h;
+    myData.heatIndexC = hic;
+
     esp_err_t result = esp_now_send(broadcastAddress, (uint8_t *) &myData, sizeof(myData));
 
     if (result == ESP_OK) {
@@ -112,6 +125,7 @@ void loop() {
     else {
         Serial.println("Error sending the data");
     }
+    // Wait a few seconds between measurements.
     delay(2000);
 }
 
